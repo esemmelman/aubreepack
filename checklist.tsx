@@ -2,7 +2,9 @@ import {useState,useEffect,useRef} from "react"
 import {createRoot} from "react-dom/client"
 import {Check,Pencil,Trash2,Tag,Plus} from "lucide-react"
 
-type Item={id:string,name:string,category:string,packed:boolean}
+import pluralize from 'pluralize'
+
+type Item={quantity:number,id:string,name:string,category:string,packed:boolean}
 const api="https://fgomaujsdblpzxhnnqrg.supabase.co/rest/v1/aubreepack_shared"
 async function request(method="GET",id="",data?:Partial<Item>){
  const response=await fetch(api+(id?"?id=eq."+id:method==="GET"?"?order=created_at,id":""),
@@ -12,9 +14,17 @@ async function request(method="GET",id="",data?:Partial<Item>){
  if(!response.ok) throw Error()
  return await response.json() as Item[]
 }
+function description({quantity,name}:Item){
+ const [head,...notes]=name.split(/(?= (?:of |for |with |that |labeled |\()|, )/i)
+ if(!/^pairs? of /i.test(name)&&/\b(pajamas|pyjamas|socks|shoes|sneakers|gloves|pants|shorts|leggings|sandals|jeans|underwear|sunglasses)$/i.test(head))
+   return quantity+" "+pluralize("pair",quantity)+" of "+name
+ const noun=head.split(/ or /i).map(part=>pluralize(part,quantity)).join(" or ")
+ return quantity+" "+noun+notes.join("")
+}
 function Page(){
  const [items,set]=useState<Item[]>([]),[status,msg]=useState("Connecting…")
  const [name,N]=useState(""),[category,C]=useState(""),[edit,E]=useState("")
+ const [quantity,Q]=useState("1")
  const [busy,B]=useState(false),[left,L]=useState(false),[error,warn]=useState("")
  const input=useRef<HTMLInputElement>(null),version=useRef(0),saving=useRef(false)
  async function refresh(){
@@ -30,7 +40,7 @@ function Page(){
   window.addEventListener("focus",refresh)
   return ()=>{clearInterval(timer);window.removeEventListener("focus",refresh)}
  },[])
- function reset(){E("");N("");C("");warn("")}
+ function reset(){Q("1");E("");N("");C("");warn("")}
  async function save(method:string,id:string,data?:Partial<Item>,form=false){
   if(saving.current)return
   saving.current=true;version.current++;B(true);warn("")
@@ -46,9 +56,10 @@ function Page(){
  const categories=[...new Set(items.map(x=>x.category))].sort((a,b)=>a.localeCompare(b))
  return <main>
  <h1>Camp Packing List</h1>
- <form onSubmit={e=>{e.preventDefault();save(edit?"PATCH":"POST",edit,{name:name.trim(),category:category.trim()},true)}}>
+ <form onSubmit={e=>{e.preventDefault();save(edit?"PATCH":"POST",edit,{quantity:Number(quantity),name:name.trim(),category:category.trim()},true)}}>
  <fieldset disabled={busy}>
  <label>Item<input required pattern=".*\S.*" maxLength={100} ref={input} value={name} onChange={e=>N(e.target.value)} placeholder="Item name"/></label>
+ <label className="quantity">Quantity<input type="number" inputMode="numeric" min="1" max="2147483647" step="1" required value={quantity} onChange={e=>Q(e.target.value)}/></label>
  <label>Category<input required pattern=".*\S.*" maxLength={50} list="categories" value={category} onChange={e=>C(e.target.value)} placeholder="Choose or enter a category"/></label>
  <datalist id="categories">{categories.map(c=><option key={c} value={c}/>)}</datalist>
  <button className="primary">{edit?<Check size={18}/>:<Plus size={18}/>}{edit?"Save changes":"Add item"}</button>
@@ -63,9 +74,9 @@ function Page(){
  if(left&&!remaining.length)return null
  return <article key={c}><h2><i><Tag size={20}/></i>{c}<small>{group.length-remaining.length} / {group.length}</small></h2>
  {(left?remaining:group).map(x=><div className="row" key={x.id}>
- <label><input type="checkbox" checked={x.packed} disabled={busy} onChange={()=>save("PATCH",x.id,{packed:!x.packed})}/><b><Check size={16}/></b><span>{x.name}</span></label>
- <button disabled={busy} aria-label={"Edit "+x.name} onClick={()=>{E(x.id);N(x.name);C(c);input.current?.focus()}}><Pencil size={17}/></button>
- <button disabled={busy} aria-label={"Delete "+x.name} onClick={()=>{if(confirm("Delete "+x.name+" from the shared list?"))save("DELETE",x.id)}}><Trash2 size={17}/></button>
+ <label><input type="checkbox" checked={x.packed} disabled={busy} onChange={()=>save("PATCH",x.id,{packed:!x.packed})}/><b><Check size={16}/></b><span>{description(x)}</span></label>
+ <button disabled={busy} aria-label={"Edit "+description(x)} onClick={()=>{E(x.id);Q(String(x.quantity));N(x.name);C(c);input.current?.focus()}}><Pencil size={17}/></button>
+ <button disabled={busy} aria-label={"Delete "+description(x)} onClick={()=>{if(confirm("Delete "+description(x)+" from the shared list?"))save("DELETE",x.id)}}><Trash2 size={17}/></button>
  </div>)}</article>})}</aside></main>
 }
 createRoot(document.getElementById("root")!).render(<Page/>)
