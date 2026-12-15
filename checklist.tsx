@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef} from "react"
 import {createRoot} from "react-dom/client"
-import {TentTree,Check,Pencil,Trash2,Tag,Plus} from "lucide-react"
+import {Check,Pencil,Trash2,Tag,Plus} from "lucide-react"
 
 type Item={id:string,name:string,category:string,packed:boolean}
 const api="https://fgomaujsdblpzxhnnqrg.supabase.co/rest/v1/aubreepack_shared"
@@ -45,11 +45,7 @@ function Page(){
  const count=items.filter(x=>x.packed).length
  const categories=[...new Set(items.map(x=>x.category))].sort((a,b)=>a.localeCompare(b))
  return <main>
- <nav><TentTree/> WEEKEND RETREAT <span role="status">{busy?"Saving…":status}</span></nav>
- <header><h1>Camp packing list</h1>
- <strong>{items.length&&count===items.length?"All packed!":count+" of "+items.length+" packed"}</strong>
- <progress value={count} max={items.length||1} aria-label="Packing progress"/></header>
- <p>Shared list · Anyone with the link can view and edit items.</p>
+ <h1>Camp Packing List</h1>
  <form onSubmit={e=>{e.preventDefault();save(edit?"PATCH":"POST",edit,{name:name.trim(),category:category.trim()},true)}}>
  <fieldset disabled={busy}>
  <label>Item<input required pattern=".*\S.*" maxLength={100} ref={input} value={name} onChange={e=>N(e.target.value)} placeholder="Item name"/></label>
@@ -58,6 +54,7 @@ function Page(){
  <button className="primary">{edit?<Check size={18}/>:<Plus size={18}/>}{edit?"Save changes":"Add item"}</button>
  {edit&&<button type="button" onClick={reset}>Cancel</button>}
  </fieldset></form>
+ {items.length>0&&status!=="Synced"&&<p role="status">{status}</p>}
  {error&&<p role="alert">{error}</p>}
  <section><h2>Checklist</h2><div>{["All items","To pack"].map((x,i)=><button key={x} aria-pressed={left===!!i} onClick={()=>L(!!i)}>{x}</button>)}</div></section>
  {!items.length?<article>{status==="Synced"?"Your list is empty. Add your first item above.":status}</article>:left&&count===items.length?<article>All packed!</article>:null}
