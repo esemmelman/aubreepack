@@ -21,6 +21,10 @@ function description({quantity,name}:Item){
  const noun=head.split(/ or /i).map(part=>pluralize(part,quantity)).join(" or ")
  return quantity+" "+noun+notes.join("")
 }
+const alphabet=new Intl.Collator("en",{sensitivity:"base",numeric:true})
+function sortName(item:Item){
+ return description(item).replace(/^\d+\s+/,"")
+}
 function Page(){
  const [items,set]=useState<Item[]>([]),[status,msg]=useState("Connecting…")
  const [name,N]=useState(""),[category,C]=useState(""),[edit,E]=useState("")
@@ -53,7 +57,7 @@ function Page(){
   finally{saving.current=false;B(false);refresh()}
  }
  const count=items.filter(x=>x.packed).length
- const categories=[...new Set(items.map(x=>x.category))].sort((a,b)=>a.localeCompare(b))
+ const categories=[...new Set(items.map(x=>x.category))].sort(alphabet.compare)
  return <main>
  <h1>Camp Packing List</h1>
  <form onSubmit={e=>{e.preventDefault();save(edit?"PATCH":"POST",edit,{quantity:Number(quantity),name:name.trim(),category:category.trim()},true)}}>
@@ -70,7 +74,8 @@ function Page(){
  <section><h2>Checklist</h2><div>{["All items","To pack"].map((x,i)=><button key={x} aria-pressed={left===!!i} onClick={()=>L(!!i)}>{x}</button>)}</div></section>
  {!items.length?<article>{status==="Synced"?"Your list is empty. Add your first item above.":status}</article>:left&&count===items.length?<article>All packed!</article>:null}
  <aside>{categories.map(c=>{
- const group=items.filter(x=>x.category===c),remaining=group.filter(x=>!x.packed)
+ const group=items.filter(x=>x.category===c).sort((a,b)=>alphabet.compare(sortName(a),sortName(b)))
+ const remaining=group.filter(x=>!x.packed)
  if(left&&!remaining.length)return null
  return <article key={c}><h2><i><Tag size={20}/></i>{c}<small>{group.length-remaining.length} / {group.length}</small></h2>
  {(left?remaining:group).map(x=><div className="row" key={x.id}>
