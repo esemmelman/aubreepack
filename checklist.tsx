@@ -1,57 +1,74 @@
-"use client"
-import {useState,useEffect} from "react"
-import {TentTree,Shirt,BedDouble,Glasses,Snowflake,HardDrive,Check} from "lucide-react"
-const groups=[
- {title:"Camp essentials",icon:BedDouble,note:"No linens provided. Bring your own bedding and towel.",list:["Sleeping bag","Pillow","Towel","Toiletries","Reusable water bottle with your name"]},
- {title:"Clothes & shoes",icon:Shirt,note:"Pack warm layers for chilly evenings and outdoor activities.",list:["Jeans or casual pants","T-shirts","Sweatshirts","Warm outer layer","Comfortable closed-toe shoes","Clothes and shoes that can get dirty"]},
- {title:"Undercover Escape",icon:Glasses,note:"Friday · Little Fun",list:["Spy or detective outfit"],hint:"Try all black, a trench coat, sunglasses or a disguise."},
- {title:"Sweater Weather",icon:Snowflake,note:"Saturday · Big Fun",list:["Cozy winter outfit"],hint:"Pick a festive sweater, fuzzy cardigan, flannel or scarf."}
-]
-const main=groups.slice(0,2).flatMap(g=>g.list)
-
-const key="aubreepack:v1"
-function Page(){
- const [done,set]=useState<string[]>([]), [status,msg]=useState("Saved in this browser"),[left,filter]=useState(false)
- useEffect(()=>{
-   function load(){
-     try{
-       const items=JSON.parse(localStorage.getItem(key)||"[]")
-       set(Array.isArray(items)?items:[])
-     }catch{msg("Changes may not be saved")}
-   }
-   load()
-   window.addEventListener("storage",load)
-   return ()=>window.removeEventListener("storage",load)
- },[])
- function sync(name:string){
-   const next=done.includes(name)?done.filter(x=>x!==name):[...done,name]
-   set(next)
-   try{localStorage.setItem(key,JSON.stringify(next));msg("Saved in this browser")}
-   catch{msg("Changes not saved")}
- }
- const count=main.filter(x=>done.includes(x)).length
- function card({title,note,list,icon:Icon,hint}:typeof groups[number]){
- const n=list.filter(x=>done.includes(x)).length
- return <article key={title}>
- <h2><i><Icon size={23}/></i>{title}{!hint&&<small>{n} / {list.length}</small>}</h2>
- <p>{note}</p>
- {list.map(x=>left&&done.includes(x)?null:<label key={x}><input type="checkbox" checked={done.includes(x)} onChange={()=>sync(x)}/><b><Check size={16}/></b><span>{x}{hint&&<em>{hint}</em>}</span></label>)}
- {left&&n===list.length&&<p>All packed!</p>}
- </article>}
- return <main>
- <nav><TentTree/> WEEKEND RETREAT <span role="status"><HardDrive size={18}/>{status}</span></nav>
- <header><h1>Camp packing list</h1>
- <strong>{count===main.length?"All packed!":count+" of "+main.length+" packed"}</strong>
- <progress value={count} max={main.length} aria-label="Packing progress"/></header>
- <section><h2>Checklist</h2><div>{["All items","To pack"].map((x,i)=><button key={x} aria-pressed={left===!!i} onClick={()=>filter(!!i)}>{x}</button>)}</div></section>
- <aside>{groups.slice(0,2).map(card)}</aside>
- <section><h2>Theme nights</h2><small>Optional</small></section>
- <p>Dress up if you like. Bring a warm layer for both nights.</p>
- <aside>{groups.slice(2).map(card)}</aside>
- </main>
-}
-
-
-
+import {useState,useEffect,useRef} from "react"
 import {createRoot} from "react-dom/client"
+import {TentTree,Check,Pencil,Trash2,Tag,Plus} from "lucide-react"
+
+type Item={id:string,name:string,category:string,packed:boolean}
+const api="https://fgomaujsdblpzxhnnqrg.supabase.co/rest/v1/aubreepack_shared"
+async function request(method="GET",id="",data?:Partial<Item>){
+ const response=await fetch(api+(id?"?id=eq."+id:method==="GET"?"?order=created_at,id":""),
+ {method,cache:"no-store",signal:AbortSignal.timeout(12000),
+ headers:{apikey:"sb_publishable_JOUqLZDnfGu_yCa6k6FVDQ_AYwpr72i","Content-Type":"application/json",Prefer:"return=representation"},
+ body:JSON.stringify(data)})
+ if(!response.ok) throw Error()
+ return await response.json() as Item[]
+}
+function Page(){
+ const [items,set]=useState<Item[]>([]),[status,msg]=useState("Connecting…")
+ const [name,N]=useState(""),[category,C]=useState(""),[edit,E]=useState("")
+ const [busy,B]=useState(false),[left,L]=useState(false),[error,warn]=useState("")
+ const input=useRef<HTMLInputElement>(null),version=useRef(0),saving=useRef(false)
+ async function refresh(){
+  if(saving.current||document.hidden)return
+  const v=version.current
+  try{const rows=await request()
+   if(v===version.current){set(rows);msg("Synced")}
+  }catch{if(v===version.current)msg("Offline · Retrying")}
+ }
+ useEffect(()=>{
+  refresh()
+  const timer=setInterval(refresh,5000)
+  window.addEventListener("focus",refresh)
+  return ()=>{clearInterval(timer);window.removeEventListener("focus",refresh)}
+ },[])
+ function reset(){E("");N("");C("");warn("")}
+ async function save(method:string,id:string,data?:Partial<Item>,form=false){
+  if(saving.current)return
+  saving.current=true;version.current++;B(true);warn("")
+  try{
+   const [row]=await request(method,id,data)
+   if(!row){warn("That item was removed on another device.");return}
+   set(old=>method==="POST"?[...old,row]:method==="DELETE"?old.filter(x=>x.id!==id):old.map(x=>x.id===id?row:x))
+   if(form||method==="DELETE"&&edit===id)reset()
+  }catch{warn("Could not confirm the change. Check the list before retrying.")}
+  finally{saving.current=false;B(false);refresh()}
+ }
+ const count=items.filter(x=>x.packed).length
+ const categories=[...new Set(items.map(x=>x.category))].sort((a,b)=>a.localeCompare(b))
+ return <main>
+ <nav><TentTree/> WEEKEND RETREAT <span role="status">{busy?"Saving…":status}</span></nav>
+ <header><h1>Camp packing list</h1>
+ <strong>{items.length&&count===items.length?"All packed!":count+" of "+items.length+" packed"}</strong>
+ <progress value={count} max={items.length||1} aria-label="Packing progress"/></header>
+ <p>Shared list · Anyone with the link can view and edit items.</p>
+ <form onSubmit={e=>{e.preventDefault();save(edit?"PATCH":"POST",edit,{name:name.trim(),category:category.trim()},true)}}>
+ <fieldset disabled={busy}>
+ <label>Item<input required pattern=".*\S.*" maxLength={100} ref={input} value={name} onChange={e=>N(e.target.value)} placeholder="Item name"/></label>
+ <label>Category<input required pattern=".*\S.*" maxLength={50} list="categories" value={category} onChange={e=>C(e.target.value)} placeholder="Choose or enter a category"/></label>
+ <datalist id="categories">{categories.map(c=><option key={c} value={c}/>)}</datalist>
+ <button className="primary">{edit?<Check size={18}/>:<Plus size={18}/>}{edit?"Save changes":"Add item"}</button>
+ {edit&&<button type="button" onClick={reset}>Cancel</button>}
+ </fieldset></form>
+ {error&&<p role="alert">{error}</p>}
+ <section><h2>Checklist</h2><div>{["All items","To pack"].map((x,i)=><button key={x} aria-pressed={left===!!i} onClick={()=>L(!!i)}>{x}</button>)}</div></section>
+ {!items.length?<article>{status==="Synced"?"Your list is empty. Add your first item above.":status}</article>:left&&count===items.length?<article>All packed!</article>:null}
+ <aside>{categories.map(c=>{
+ const group=items.filter(x=>x.category===c),remaining=group.filter(x=>!x.packed)
+ if(left&&!remaining.length)return null
+ return <article key={c}><h2><i><Tag size={20}/></i>{c}<small>{group.length-remaining.length} / {group.length}</small></h2>
+ {(left?remaining:group).map(x=><div className="row" key={x.id}>
+ <label><input type="checkbox" checked={x.packed} disabled={busy} onChange={()=>save("PATCH",x.id,{packed:!x.packed})}/><b><Check size={16}/></b><span>{x.name}</span></label>
+ <button disabled={busy} aria-label={"Edit "+x.name} onClick={()=>{E(x.id);N(x.name);C(c);input.current?.focus()}}><Pencil size={17}/></button>
+ <button disabled={busy} aria-label={"Delete "+x.name} onClick={()=>{if(confirm("Delete "+x.name+" from the shared list?"))save("DELETE",x.id)}}><Trash2 size={17}/></button>
+ </div>)}</article>})}</aside></main>
+}
 createRoot(document.getElementById("root")!).render(<Page/>)

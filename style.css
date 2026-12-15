@@ -2,3 +2,18 @@
 @media(max-width:960px){header{background-size:54% auto;padding:26px}article{padding:18px}h2{font-size:19px}}
 @media(max-width:740px){aside{grid-template-columns:1fr;gap:14px}header{padding:22px 18px 110px;background-size:auto 115px}progress{width:100%}nav{font-size:12px;letter-spacing:1px;gap:7px;height:64px}button{padding:9px 12px}section{margin-top:24px}h1{margin-bottom:14px}}
 
+fieldset,.row,.primary{display:flex;align-items:center}
+fieldset{border:0;padding:0;margin:0;gap:12px;align-items:end;flex-wrap:wrap}
+fieldset label{display:grid;flex:1 1 190px;padding:0;border:0;gap:6px;font-weight:650}
+fieldset input{position:static;opacity:1;width:100%;min-width:0;padding:12px;border:1px solid #aac2b6;border-radius:12px;font:inherit;font-weight:400;color:inherit}
+.primary{background:#195647;color:white;gap:6px;height:49px;justify-content:center}
+.row{border-top:1px solid #e9eeeb}
+.row label{flex:1;border:0}
+.row button{padding:11px;display:grid}
+.row button:hover{background:#eff5f1}
+.row button:last-child,[role=alert]{color:#aa3934}
+article,.row label,aside>*{min-width:0;overflow-wrap:anywhere}
+article h2{margin-bottom:14px}
+small{white-space:nowrap}
+article{padding-bottom:20px}
+@media(max-width:540px){fieldset>*{width:100%}fieldset label{flex-basis:100%}section{gap:4px}section button{padding:9px}nav{letter-spacing:0;font-size:11px}}
