@@ -23,7 +23,10 @@ function description({quantity,name}:Item){
 }
 const alphabet=new Intl.Collator("en",{sensitivity:"base",numeric:true})
 function sortName(item:Item){
- return description(item).replace(/^\d+\s+/,"")
+ // Sort by the contents of a container or unit, before any usage notes.
+ const name=item.name.trim().replace(/^\d+\s+/,"")
+ const [main]=name.split(/\s+(?:for|with|that|labeled)\s+|[,(]/i)
+ return main.split(/\s+of\s+/i).pop()?.trim() || name
 }
 function Page(){
  const [items,set]=useState<Item[]>([]),[status,msg]=useState("Connecting…")
