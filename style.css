@@ -19,3 +19,4 @@ article{padding-bottom:20px}
 @media(max-width:540px){fieldset>*{width:100%}fieldset label{flex-basis:100%}section{gap:4px}section button{padding:9px}}
 fieldset .quantity{flex:0 0 108px}
 @media(max-width:540px){fieldset label:first-child{flex:1 1 140px}fieldset .quantity{flex-basis:94px}}
+.android .row label > span{font-size:18px;font-weight:700}
